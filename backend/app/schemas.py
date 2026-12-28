@@ -23,6 +23,8 @@ class SignupIn(BaseModel):
     def patient_needs_birth_date(cls, v, info):
         if info.data.get("user_type") == "patient" and v is None:
             raise ValueError("birth_date required")
+        if v is not None and v > date.today():
+            raise ValueError("birth_date in future")
         return v
 
 class LoginIn(BaseModel):
