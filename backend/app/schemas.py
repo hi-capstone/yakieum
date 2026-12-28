@@ -1,7 +1,7 @@
 import re
 from datetime import date
 from typing import Annotated, Literal
-from pydantic import AfterValidator, BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 def clean_phone(v: str) -> str:
     v = v.replace("-", "").replace(" ", "")
@@ -16,13 +16,14 @@ class SignupIn(BaseModel):
     name: str = Field(min_length=1, max_length=50)
     phone: Phone
     password: str = Field(min_length=8, max_length=128)
-    birth_date: date | None = None
+    birth_date: date | None = Field(default=None, validate_default=True)
 
-    @model_validator(mode="after")
-    def patient_needs_birth_date(self):
-        if self.user_type == "patient" and self.birth_date is None:
+    @field_validator("birth_date")
+    @classmethod
+    def patient_needs_birth_date(cls, v, info):
+        if info.data.get("user_type") == "patient" and v is None:
             raise ValueError("birth_date required")
-        return self
+        return v
 
 class LoginIn(BaseModel):
     phone: Phone

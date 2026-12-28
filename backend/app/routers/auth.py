@@ -9,6 +9,7 @@ from app.deps import get_current_user
 from app.errors import AppError
 from app.models import Profile, ProfileAccess, RefreshToken, User
 from app.schemas import LoginIn, PasswordIn, RefreshIn, SignupIn
+from app import error_codes as E
 
 router = APIRouter()
 
@@ -28,7 +29,7 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
     try:
         db.flush()
     except IntegrityError:
-        raise AppError(409, "PHONE_DUPLICATE", "이미 가입된 번호예요.")
+        raise AppError(*E.PHONE_DUPLICATE)
     if body.user_type == "patient":
         profile = Profile(name=body.name, birth_date=body.birth_date)
         db.add(profile)
@@ -40,29 +41,27 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
 def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.phone == body.phone))
     if user is None or not security.hasher.verify(body.password, user.password_hash):
-        raise AppError(401, "INVALID_CREDENTIALS", "번호 또는 비밀번호가 맞지 않아요.")
+        raise AppError(*E.INVALID_CREDENTIALS)
     return issue_tokens(db, user)
 
 @router.post("/auth/refresh")
 def refresh(body: RefreshIn, db: Session = Depends(get_db)):
     row = db.get(RefreshToken, security.hash_token(body.refresh_token))
     if row is None or row.expires_at < datetime.now(timezone.utc):
-        raise AppError(401, "INVALID_REFRESH_TOKEN", "다시 로그인해 주세요.")
+        raise AppError(*E.INVALID_REFRESH_TOKEN)
     return {"data": {"access_token": security.create_access_token(row.user_id)}}
 
 @router.post("/auth/logout", status_code=204)
-def logout(body: RefreshIn, user: User = Depends(get_current_user),
-           db: Session = Depends(get_db)):
+def logout(body: RefreshIn, db: Session = Depends(get_db)):
     db.execute(delete(RefreshToken).where(
-        RefreshToken.token_hash == security.hash_token(body.refresh_token),
-        RefreshToken.user_id == user.id))
+        RefreshToken.token_hash == security.hash_token(body.refresh_token)))
     db.commit()
 
 @router.delete("/users/me", status_code=204)
 def withdraw(body: PasswordIn, user: User = Depends(get_current_user),
              db: Session = Depends(get_db)):
     if not security.hasher.verify(body.password, user.password_hash):
-        raise AppError(401, "INVALID_PASSWORD", "비밀번호가 맞지 않아요.")
+        raise AppError(*E.INVALID_PASSWORD)
     owned = select(ProfileAccess.profile_id).where(
         ProfileAccess.user_id == user.id, ProfileAccess.role == "owner")
     db.execute(delete(Profile).where(Profile.id.in_(owned)))

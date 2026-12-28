@@ -6,16 +6,13 @@
 ## 개발 환경 규칙
 
 - 레포: 하나만 사용 (`backend/`, `frontend/`)
-- Python: 3.11
-- Node: v24.16.0
-- DB: PostgreSQL 16 (Docker)
-- Docker: DB만 사용, 서버는 각자 직접 실행, version 29.10.2
-- `.env`: 깃에 올리지 않고 비공개로 공유
-- 라이브러리를 추가하면 `requirements.txt`도 업데이트해서 커밋
+- Python: 3.11 / DB: PostgreSQL 16 (Docker)
+- `.env`는 깃에 올리지 않기
+- PR은 `develop`으로, `main`에 바로 push하지 않기
+- 브랜치: `타입/작업` (예: `feat/phone-login`)
+- 커밋: `타입(범위): 내용` (예: `fix(auth): 중복 가입 시 500 오류 수정`)
 
 ## 로컬 실행 방법 (Windows)
-
-준비: VS Code, Git, Python 3.11, Docker Desktop(켜 두기)
 
 ```
 docker compose up -d
@@ -23,7 +20,15 @@ cd backend
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
+copy .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+출력된 값을 `backend/.env`의 `JWT_SECRET=` 뒤에 넣고 저장 (`.env`가 이미 있으면 `copy`는 건너뛰기)
+
+```
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-http://localhost:8000/health 에서 ok가 보이면 성공
+http://localhost:8000/docs 가 열리면 성공
