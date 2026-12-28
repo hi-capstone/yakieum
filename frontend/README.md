@@ -10,6 +10,7 @@
 | 앱 프레임워크 | Expo SDK 58 (`expo` 58.1.5), React Native 0.88.2, React 19.3.0 |
 | 언어 및 라우팅 | TypeScript 6.0.3, Expo Router 58.1.2 |
 | 개발 클라이언트 | `expo-dev-client` 58.0.23 |
+| API 통신 및 토큰 저장 | Axios 1.23.0, `expo-secure-store` 58.0.4 |
 
 Windows PowerShell, Git, Node.js v24.16.0과 Android 실기기 또는 에뮬레이터를 준비합니다. EAS에서 빌드하려면 `yakieum` 조직의 프로젝트에 빌드 권한이 있는 Expo 계정이 필요합니다.
 
@@ -84,6 +85,27 @@ npx expo start --dev-client
 - **에뮬레이터** — 가상 기기가 실행된 상태에서 개발 서버 터미널의 `a` 키를 누릅니다.
 
 화면이나 TypeScript 로직만 변경하면 기존 앱을 계속 사용할 수 있습니다. **네이티브 라이브러리를 추가·삭제·업데이트하거나 네이티브 설정을 변경하면 4~5단계를 다시 진행해 새 APK를 설치합니다.**
+
+## API 연결
+
+`frontend/`에서 `Copy-Item .env.example .env.local`로 개인 설정을 만들고 서버에 맞게 수정합니다. 기존 파일이 있으면 해당 파일을 편집합니다.
+
+- `EXPO_PUBLIC_API_URL`에는 경로 없이 서버 주소만 입력합니다. Android 에뮬레이터에서 PC에 실행한 FastAPI는 `http://10.0.2.2:8000`으로 접근합니다. 실기기는 접근 가능한 서버 주소를 사용합니다.
+- 공개 환경 변수에는 비밀값을 넣지 않습니다. 설정 변경 후 앱을 다시 로드합니다. SecureStore가 포함되지 않은 개발 앱은 다시 빌드해 설치합니다.
+
+| POST 경로 | 처리 |
+| --- | --- |
+| `/auth/signup`, `/auth/login` | 두 토큰을 SecureStore에 저장하고 `patient` 또는 `caregiver`를 반환합니다. 환자 가입 시 `birth_date`가 필수입니다. |
+| `/auth/refresh` | 본문에 `refresh_token`을 보내고 응답의 `data.access_token`만 갱신합니다. |
+| `/auth/logout` | 로컬 세션을 먼저 지운 뒤 본문에 `refresh_token`을 보냅니다. 성공 응답(204)은 본문이 없습니다. |
+
+서버 로그아웃 요청이 실패해도 로컬 세션은 복구하지 않습니다. 호출자는 로그아웃 상태를 유지하고 서버에서 토큰 폐기를 확인하지 못했다는 오류를 처리합니다.
+
+서버 주소가 바뀌거나 저장된 세션이 손상된 경우 해당 세션을 삭제합니다. 서버 주소가 없는 구버전 세션도 다시 로그인해야 합니다. SecureStore 자체의 읽기 오류는 데이터를 지우지 않고 호출자에게 전달합니다.
+
+인증 함수는 `src/api/auth.ts`에 있습니다. 보호된 요청은 `src/api/client.ts`의 `apiClient`가 Bearer 토큰을 첨부합니다. 401 `TOKEN_EXPIRED`에만 재발급 후 한 번 재시도하고, 재발급이 401 `INVALID_REFRESH_TOKEN`으로 실패하면 세션을 삭제합니다. 화면에서는 `ApiError.message`와 입력 검증 오류의 `details`를 사용할 수 있습니다.
+
+모의 테스트는 `node --test tests/api.test.cjs`로 실행합니다.
 
 ## 주요 폴더
 
