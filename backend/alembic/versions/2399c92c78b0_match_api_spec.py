@@ -26,4 +26,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    pass
+    op.alter_column("profile_access", "status", server_default="PENDING")
+    op.execute("UPDATE profile_access SET status = 'PENDING' WHERE status = 'REQUESTED'")
+    op.execute("UPDATE users SET user_type = lower(user_type)")
