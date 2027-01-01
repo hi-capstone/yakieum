@@ -25,7 +25,7 @@ class ProfileAccess(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     profile_id: Mapped[int] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
     role: Mapped[str] = mapped_column(String(20))  # owner / caregiver
-    status: Mapped[str] = mapped_column(String(20), server_default="PENDING")
+    status: Mapped[str] = mapped_column(String(20), server_default="REQUESTED")
 
 class RefreshToken(Base):
     __tablename__ = "refresh_tokens"
