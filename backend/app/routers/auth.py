@@ -3,23 +3,28 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from app import error_codes as E
 from app import security
 from app.db import get_db
 from app.deps import get_current_user
 from app.errors import AppError
 from app.models import Profile, ProfileAccess, RefreshToken, User
 from app.schemas import LoginIn, PasswordIn, RefreshIn, SignupIn
-from app import error_codes as E
 
 router = APIRouter()
+
+def find_patient_id(db: Session, user: User):
+    return db.scalar(select(ProfileAccess.profile_id).where(
+        ProfileAccess.user_id == user.id, ProfileAccess.role == "owner"))
 
 def issue_tokens(db: Session, user: User):
     refresh = security.new_refresh_token()
     db.add(RefreshToken(token_hash=security.hash_token(refresh), user_id=user.id,
-                        expires_at=datetime.now(timezone.utc) + timedelta(days=30)))
+                        expires_at=datetime.now(timezone.utc) + timedelta(days=60)))
     db.commit()
     return {"data": {"access_token": security.create_access_token(user.id),
-                     "refresh_token": refresh, "user_type": user.user_type}}
+                     "refresh_token": refresh, "user_type": user.user_type,
+                     "patient_id": find_patient_id(db, user)}}
 
 @router.post("/auth/signup", status_code=201)
 def signup(body: SignupIn, db: Session = Depends(get_db)):
@@ -30,11 +35,12 @@ def signup(body: SignupIn, db: Session = Depends(get_db)):
         db.flush()
     except IntegrityError:
         raise AppError(*E.PHONE_DUPLICATE)
-    if body.user_type == "patient":
+    if body.user_type == "PATIENT":
         profile = Profile(name=body.name, birth_date=body.birth_date)
         db.add(profile)
         db.flush()
-        db.add(ProfileAccess(user_id=user.id, profile_id=profile.id, role="owner"))
+        db.add(ProfileAccess(user_id=user.id, profile_id=profile.id,
+                             role="owner", status="ACCEPTED"))
     return issue_tokens(db, user)
 
 @router.post("/auth/login")
@@ -56,6 +62,18 @@ def logout(body: RefreshIn, db: Session = Depends(get_db)):
     db.execute(delete(RefreshToken).where(
         RefreshToken.token_hash == security.hash_token(body.refresh_token)))
     db.commit()
+
+@router.get("/users/me")
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    patient_id = find_patient_id(db, user)
+    profile = db.get(Profile, patient_id) if patient_id else None
+    created_at = user.created_at.astimezone(timezone(timedelta(hours=9)))
+    return {"data": {"id": user.id, "user_type": user.user_type,
+                     "name": user.name, "phone": user.phone,
+                     "birth_date": profile.birth_date if profile else None,
+                     "patient_id": patient_id,
+                     "created_at": created_at.replace(microsecond=0)}}
+
 
 @router.delete("/users/me", status_code=204)
 def withdraw(body: PasswordIn, user: User = Depends(get_current_user),

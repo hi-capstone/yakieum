@@ -7,7 +7,7 @@ from app.config import settings
 hasher = PasswordHash.recommended()
 
 def create_access_token(user_id: int) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(minutes=30)
+    exp = datetime.now(timezone.utc) + timedelta(hours=1)
     return jwt.encode({"sub": str(user_id), "exp": exp}, settings.jwt_secret, algorithm="HS256")
 
 def new_refresh_token() -> str:
