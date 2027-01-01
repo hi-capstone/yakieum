@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+
+reviews:
+  profile: chill
+
+  path_filters:
+    - "!**/*.csv"
+
+  path_instructions:
+    - path: "backend/**/*.py"
+      instructions: |
+        FastAPI + SQLAlchemy 2 프로젝트다. 리뷰는 초보 개발자가 이해할 수 있게 이유와 함께 설명한다.
+        - 모든 API는 /api/v1 아래에 있다.
+        - 성공 응답은 {"data": ...}, 실패 응답은 {"error": {"code", "message", "details"}} 형식인지 확인한다.
+        - user_type은 "PATIENT" 또는 "CAREGIVER"(대문자)다.
+        - 환자 데이터를 다루는 API에 권한 확인이 있는지 본다. 권한이 없으면 404 PATIENT_NOT_FOUND를 반환한다.
+        - 비밀번호, 토큰, 전화번호가 로그(print, logger)나 오류 메시지에 남지 않는지 확인한다. 비밀번호는 어떤 응답에도 포함하지 않는다.
+        - 토큰은 회원가입·로그인·토큰 갱신 응답으로만, 전화번호는 본인 정보 조회 응답으로만 돌려주는 것이 정상이다. 그 밖의 응답(예: 보호자가 보는 환자 정보)에 포함되면 지적한다.        
+        - 동시 수정 충돌 감지(version)는 만들지 않기로 했으므로 제안하지 않는다.
+        - 복용약·일정·메모를 바꾸는 API는 change_log 공통 함수로 기록을 남기는지 확인한다.
+    - path: "backend/app/drug_models.py"
+      instructions: |
+        의약품·DUR 테이블이다. DUR 금기는 성분 단위로 저장한다.
+        - 병용금기는 A-B, B-A 양방향으로 조회할 수 있어야 한다.
+        - 삭제 표시(DEL_YN) 데이터가 점검에 쓰이지 않는지 확인한다.
+    - path: "backend/**/dur*.py"
+      instructions: |
+        복약 안전 점검 로직이다. 잘못 통과시키는 것이 가장 위험하다.
+        - 판단에 필요한 값(예: 최대 용량)을 읽지 못하면 "안전"이 아니라 "점검 불가"로 처리하는지 확인한다.
+        - 복합제는 포함된 모든 성분을 점검하는지 확인한다.
+    - path: "backend/alembic/versions/**"
+      instructions: |
+        기존 데이터가 사라질 위험과 downgrade 누락을 확인한다.
+    - path: "frontend/**/*.{ts,tsx}"
+      instructions: |
+        Expo React Native 앱이다.
+        - API 응답은 data 안쪽을, 오류는 error.code로 분기하는지 확인한다.
+        - 토큰은 SecureStore에만 저장하고 console.log 등으로 출력하지 않는지 확인한다.
+        - 고령 사용자용 앱이므로 글자 크기·버튼 크기·쉬운 오류 문구를 함께 본다.
