@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+
+reviews:
+  profile: chill
+
+  path_filters:
+    - "!**/*.csv"
+    - "!backend/**/*.json"
+
+  path_instructions:
+    - path: "backend/**/*.py"
+      instructions: |
+        FastAPI + SQLAlchemy 2 프로젝트다.
+        - 성공 응답은 {"data": ...}, 실패 응답은 {"error": {"code", "message", "details"}} 형식인지 확인한다.
+        - 환자 데이터를 다루는 API에 권한 확인이 있는지 본다. 권한이 없으면 404 PATIENT_NOT_FOUND를 반환한다.
+        - 비밀번호, 토큰, 전화번호가 로그나 응답에 노출되지 않는지 확인한다.
+        - 동시 수정 충돌 감지는 만들지 않기로 했으므로 제안하지 않는다.
+    - path: "backend/alembic/versions/**"
+      instructions: |
+        기존 데이터가 사라질 위험과 downgrade 누락을 확인한다.
